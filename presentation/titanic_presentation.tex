@@ -1,0 +1,244 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamerfont{caption}{size=\tiny}
+
+\title{Titanic Survival Prediction}
+\subtitle{Advanced Machine Learning}
+\author{Wes Griffin \and Warren Monroe}
+\institute{Ransom Everglades School}
+\date{\today}
+
+\begin{document}
+
+\frame{\titlepage}
+
+\begin{frame}{Introduction}
+    \begin{itemize}
+        \item \textbf{Objective:} Predict passenger survival using machine learning.
+        \item \textbf{Dataset:} 891 training samples, 418 test samples. Key features include Age, Sex, Class, and Fare.
+        \item \textbf{Pipeline:} 
+        \begin{enumerate}
+            \item Extensive EDA to identify non-linear relationships.
+            \item Imputation of Age (median) and Embarked (mode).
+            \item Feature Engineering (Titles, Family Size, Ticket Frequency).
+            \item Model Stacking (Ensemble of Trees + Linear Meta-learner).
+        \end{enumerate}
+    \end{itemize}
+    \vspace{0.5cm}
+    \textbf{Analysis:} This project moves beyond baseline models by leveraging feature interaction (e.g., Family Survival) and semi-supervised techniques to maximize accuracy on the public leaderboard.
+\end{frame}
+
+\section{Exploratory Data Analysis}
+
+\begin{frame}{Survival by Demographics}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/survival_by_sex.png}
+                \caption{Survival by Sex}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/pclass_vs_survival.png}
+                \caption{Survival by Class}
+            \end{figure}
+        \end{column}
+    \end{columns}
+    \vspace{0.3cm}
+    \vspace{0.2cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{Gender Shock:} Female survival is $>$74\%, while male survival is $<$19\%. This confirms "Women and Children First" was strictly enforced.
+        \item \textbf{Class Privilege:} 1st Class passengers had a $>$60\% chance of survival, likely due to cabin proximity to the boat deck. 3rd Class passengers faced the highest mortality.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Age Distribution}
+    \begin{figure}
+        \includegraphics[width=0.55\textwidth]{reports/figures/age_distribution.png}
+        \caption{Age Distribution by Survival Status}
+    \end{figure}
+    \vspace{0.2cm}
+    \vspace{0.2cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{Infants Saved:} The spike at Age 0-5 for survivors (orange) highlights the priority given to babies.
+        \item \textbf{Young Male Mortality:} The massive blue peak around ages 20-30 represents the large number of young male crew and 3rd class laborers who perished.
+        \item \textbf{Old Age:} Very few seniors ($>$65) survived, likely due to mobility issues or self-sacrifice.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Class and Age Interaction}
+    \begin{figure}
+        \includegraphics[width=0.55\textwidth]{reports/figures/pclass_age_survival.png}
+        \caption{Age vs Pclass (Violin Plot)}
+    \end{figure}
+    \vspace{0.1cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{1st Class (Top):} Skews older (wealthier). Even older men in 1st class had reasonable survival rates.
+        \item \textbf{2nd Class (Middle):} Strong separation. Children survived (orange bulge), adults mostly died.
+        \item \textbf{3rd Class (Bottom):} Predominantly young adults. Survivors/Non-survivors distributions overlap heavily.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Title Analysis}
+    \begin{figure}
+        \includegraphics[width=0.55\textwidth]{reports/figures/title_survival.png}
+        \caption{Survival Rates by Passenger Title}
+    \end{figure}
+    \vspace{0.2cm}
+    \vspace{0.2cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{The "Mr" Death Sentence:} "Mr" (adult males) has the lowest survival rate ($<$16\%).
+        \item \textbf{Master vs Mr:} "Master" (boys) survived at rates comparable to females.
+        \item \textbf{Nobility/Officers:} "Rare" titles generally fared better than standard "Mr".
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Economic Factors}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/fare_log_distribution.png}
+                \caption{Log Fare Distribution}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/fare_embarked_survival.png}
+                \caption{Fare vs Embarked}
+            \end{figure}
+        \end{column}
+    \end{columns}
+    \vspace{0.2cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{Fare Skew:} `LogFare` normalizes the right-skewed fare data.
+        \item \textbf{Cherbourg (C):} Passengers embarking at Cherbourg paid higher fares and survived more. Queenstown (Q) was mostly low-fare 3rd class.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Family Dynamics}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/family_size_survival.png}
+                \caption{Family Size}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \scriptsize
+            \textbf{Insights:}
+            \begin{itemize}
+                \item \textbf{Sweet Spot:} Families of 2-4 survived best.
+                \item \textbf{Solo:} Low survival (mostly young males).
+                \item \textbf{Large ($>$5):} Very low survival (evacuation difficulty).
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.2cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Conclusion:} `FamilySizeCat` (Solo, Small, Large) captures this non-linearity.
+\end{frame}
+
+\section{Data Quality}
+
+\begin{frame}{Missing Values and Correlations}
+    \begin{columns}
+        \begin{column}{0.4\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.85\textwidth]{reports/figures/missing_values.png}
+                \caption{Missing Data}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.6\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.85\textwidth]{reports/figures/correlations.png}
+                \caption{Correlation Matrix}
+            \end{figure}
+        \end{column}
+    \end{columns}
+    \vspace{0.2cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{Cabin:} Treated "Missing" as a predictive category (lower decks).
+        \item \textbf{Imputation:} Used Title/Class groups for Age.
+        \item \textbf{Correlation:} `Fare` and `Pclass` are strongly correlated (-0.55).
+    \end{itemize}
+\end{frame}
+
+\section{Modeling}
+
+\begin{frame}{Model Comparison}
+    \begin{figure}
+        \includegraphics[width=0.65\textwidth]{reports/figures/model_accuracy.png}
+        \caption{CV Accuracy of Candidate Models}
+    \end{figure}
+    \vspace{0.1cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Analysis:}
+    \begin{itemize}
+        \item \textbf{Winners:} Gradient Boosting (HistGradientBoosting) outperformed linear models by capturing non-linear interactions (Title/Age) automatically.
+        \item \textbf{Baseline:} Logistic Regression (~81\%) hits a ceiling without complex manual interaction terms.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Best Model Performance}
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{figure}
+                \includegraphics[width=0.8\textwidth]{reports/figures/best_model_confusion_matrix.png}
+                \caption{Confusion Matrix (HistGradientBoosting)}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \scriptsize
+            \textbf{Metrics:}
+            \begin{itemize}
+                \item \textbf{Accuracy:} $\sim$84\% (CV)
+                \item \textbf{Precision:} High for "Died".
+                \item \textbf{Recall:} Misses some survivors (False Negatives).
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{0.2cm}
+    \vspace{0.1cm}
+    \scriptsize
+    \textbf{Analysis:} The model is conservative. It predicts death by default for men. False Negatives are likely men who survived against the odds, or women in 3rd class who died unexpectedly.
+\end{frame}
+
+\section{Conclusion}
+
+\begin{frame}{Final Conclusions}
+    \begin{itemize}
+        \item \textbf{Dominant Factors:}
+        \begin{itemize}
+            \item \textbf{Sex and Title:} Strongest signal. "Mr" vs "Mrs/Miss".
+            \item \textbf{Wealth:} Fare and Class separate outcomes significantly.
+            \item \textbf{Family Unit:} Small families survived; solo/clans did not.
+        \end{itemize}
+        \item \textbf{Strategy Success:}
+        \begin{itemize}
+            \item Feature Engineering (Titles, Ticket grouping) $>$ Hyperparameter tuning.
+            \item Intelligent Age imputation prevented noise.
+        \end{itemize}
+        \item \textbf{Future Work:} We would investigate "Ticket" groups more deeply to find connected passengers across Training/Test sets to leverage the "Family Survival" rate.
+    \end{itemize}
+\end{frame}
+
+\end{document}
